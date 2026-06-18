@@ -57,6 +57,11 @@ export function Sidebar() {
     setDropLayerIndex(null);
   };
 
+  const handlePaletteColorChange = (i: number, color: string) => {
+    state.setPaletteColor(i, color);
+    setSelectedPreset('custom');
+  };
+
   return (
     <aside className="sidebar">
       <header className="sidebar-header">
@@ -158,13 +163,13 @@ export function Sidebar() {
             <input
               type="color"
               value={color}
-              onChange={(e) => { state.setPaletteColor(i, e.target.value); setSelectedPreset('custom'); }}
+              onChange={(e) => handlePaletteColorChange(i, e.target.value)}
               className="color-picker"
             />
             <input
               type="text"
               value={color}
-              onChange={(e) => { state.setPaletteColor(i, e.target.value); setSelectedPreset('custom'); }}
+              onChange={(e) => handlePaletteColorChange(i, e.target.value)}
               className="input color-hex"
             />
           </div>
@@ -264,16 +269,8 @@ export function Sidebar() {
   );
 }
 
-function Section({
-  title,
-  children,
-  defaultOpen = true,
-}: {
-  title: string;
-  children: React.ReactNode;
-  defaultOpen?: boolean;
-}) {
-  const [open, setOpen] = useState(defaultOpen);
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  const [open, setOpen] = useState(true);
   return (
     <section className="section">
       <button className="section-header" onClick={() => setOpen((o) => !o)}>
@@ -333,6 +330,31 @@ function ColorInput({ value, onChange }: { value: string; onChange: (v: string) 
   );
 }
 
+type RadiusLayer = Extract<Layer, { radius: number }>;
+
+function isRadiusLayer(layer: Layer): layer is RadiusLayer {
+  return layer.kind === 'circle' || layer.kind === 'triangle' || layer.kind === 'heart';
+}
+
+function RadiusField({
+  layer,
+  update,
+}: {
+  layer: RadiusLayer;
+  update: (patch: Partial<Layer>) => void;
+}) {
+  return (
+    <Field label="Radius">
+      <input
+        type="number"
+        value={Math.round(layer.radius)}
+        onChange={(e) => update({ radius: Number(e.target.value) })}
+        className="input"
+      />
+    </Field>
+  );
+}
+
 function LayerInspector({ layer }: { layer: Layer }) {
   const updateLayer = useStore((s) => s.updateLayer);
   const tileSize = useStore((s) => s.tileSize);
@@ -384,17 +406,8 @@ function LayerInspector({ layer }: { layer: Layer }) {
         </Field>
       </div>
 
-      {layer.kind === 'circle' && (
-        <Field label="Radius">
-          <input
-            type="number"
-            value={Math.round(layer.radius)}
-            onChange={(e) => update({ radius: Number(e.target.value) })}
-            className="input"
-          />
-        </Field>
-      )}
-      {layer.kind === 'rectangle' && (
+      {isRadiusLayer(layer) && <RadiusField layer={layer} update={update} />}
+      {(layer.kind === 'rectangle' || layer.kind === 'image') && (
         <div className="field-row">
           <Field label="Width">
             <input
@@ -413,16 +426,6 @@ function LayerInspector({ layer }: { layer: Layer }) {
             />
           </Field>
         </div>
-      )}
-      {layer.kind === 'triangle' && (
-        <Field label="Radius">
-          <input
-            type="number"
-            value={Math.round(layer.radius)}
-            onChange={(e) => update({ radius: Number(e.target.value) })}
-            className="input"
-          />
-        </Field>
       )}
       {layer.kind === 'star' && (
         <>
@@ -457,16 +460,6 @@ function LayerInspector({ layer }: { layer: Layer }) {
             </Field>
           </div>
         </>
-      )}
-      {layer.kind === 'heart' && (
-        <Field label="Radius">
-          <input
-            type="number"
-            value={Math.round(layer.radius)}
-            onChange={(e) => update({ radius: Number(e.target.value) })}
-            className="input"
-          />
-        </Field>
       )}
       {layer.kind === 'flower' && (
         <>
@@ -503,27 +496,6 @@ function LayerInspector({ layer }: { layer: Layer }) {
           </div>
         </>
       )}
-      {layer.kind === 'image' && (
-        <div className="field-row">
-          <Field label="Width">
-            <input
-              type="number"
-              value={Math.round(layer.width)}
-              onChange={(e) => update({ width: Number(e.target.value) })}
-              className="input"
-            />
-          </Field>
-          <Field label="Height">
-            <input
-              type="number"
-              value={Math.round(layer.height)}
-              onChange={(e) => update({ height: Number(e.target.value) })}
-              className="input"
-            />
-          </Field>
-        </div>
-      )}
-
       {layer.kind !== 'image' && (
         <Field label="Fill">
           <ColorInput

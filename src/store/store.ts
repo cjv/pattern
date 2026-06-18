@@ -1,5 +1,7 @@
 import { create } from 'zustand';
 import type { Layer, PatternState, ShapeKind } from '../types/pattern';
+import { imageRegistry } from '../lib/imageRegistry';
+import { uid } from '../lib/uid';
 
 interface Actions {
   setTileSize: (size: number) => void;
@@ -18,10 +20,6 @@ interface Actions {
 }
 
 export type Store = PatternState & Actions;
-
-function uid() {
-  return `layer_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-}
 
 // Default size for new shapes — sized as a fraction of the tile so a 2000px
 // tile gets ~200px shapes, and a 4000px tile gets ~400px shapes. Looks
@@ -60,7 +58,7 @@ export const useStore = create<Store>((set, get) => ({
     const { tileSize, layers } = get();
     const size = defaultShapeSize(tileSize);
     const center = tileSize / 2;
-    const id = uid();
+    const id = uid('layer');
 
     let layer: Layer;
     const base = {
@@ -110,6 +108,10 @@ export const useStore = create<Store>((set, get) => ({
           fill: '#e87c9e',
         };
         break;
+      default: {
+        const _exhaustive: never = kind;
+        throw new Error(`Unhandled shape kind: ${_exhaustive}`);
+      }
     }
 
     set({ layers: [...layers, layer], selectedId: id });
@@ -118,7 +120,7 @@ export const useStore = create<Store>((set, get) => ({
   addImageLayer: (imageId, width, height) => {
     const { tileSize, layers } = get();
     const center = tileSize / 2;
-    const id = uid();
+    const id = uid('layer');
     // Scale image down if larger than ~30% of tile.
     const maxDim = tileSize * 0.3;
     const naturalScale = Math.min(1, maxDim / Math.max(width, height));
@@ -146,6 +148,9 @@ export const useStore = create<Store>((set, get) => ({
 
   deleteLayer: (id) => {
     const { layers, selectedId } = get();
+    const layer = layers.find((l) => l.id === id);
+    if (layer?.kind === 'image') imageRegistry.delete(layer.imageId);
+
     set({
       layers: layers.filter((l) => l.id !== id),
       selectedId: selectedId === id ? null : selectedId,

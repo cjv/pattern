@@ -1,3 +1,5 @@
+import { uid } from './uid';
+
 // HTMLImageElement instances live outside the Zustand store because they're
 // not serializable and don't need to trigger React re-renders directly.
 // Layers reference images by id; the registry resolves id -> bitmap.
@@ -9,10 +11,6 @@ class ImageRegistry {
   set(id: string, img: HTMLImageElement) {
     this.map.set(id, img);
     this.notify();
-  }
-
-  get(id: string) {
-    return this.map.get(id);
   }
 
   getMap() {
@@ -41,7 +39,7 @@ export const imageRegistry = new ImageRegistry();
 export async function loadImageFile(
   file: File,
 ): Promise<{ id: string; width: number; height: number }> {
-  const id = `img_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  const id = uid('img');
   const dataUrl = await fileToDataUrl(file);
   const img = await loadImage(dataUrl);
   imageRegistry.set(id, img);

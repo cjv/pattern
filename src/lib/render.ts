@@ -1,13 +1,20 @@
 import type {
   Layer,
-  PatternState,
   CircleLayer,
   RectangleLayer,
   TriangleLayer,
   StarLayer,
+  HeartLayer,
   FlowerLayer,
-  ImageLayer,
 } from '../types/pattern';
+
+export type RenderState = {
+  tileSize: number;
+  background: string;
+  patternScale: number;
+  patternTilt: number;
+  layers: Layer[];
+};
 
 // --- Seamless wrap ---
 // Given a layer's center (x,y) and a conservative bounding RADIUS (the largest
@@ -138,6 +145,15 @@ function pathStar(ctx: CanvasRenderingContext2D, layer: StarLayer) {
   ctx.closePath();
 }
 
+function pathHeart(ctx: CanvasRenderingContext2D, layer: HeartLayer) {
+  const r = layer.radius;
+  ctx.beginPath();
+  ctx.moveTo(0, -r * 0.3);
+  ctx.bezierCurveTo(-r * 0.6, -r * 1.0, -r * 1.2, -r * 0.4, 0, r * 0.8);
+  ctx.bezierCurveTo(r * 1.2, -r * 0.4, r * 0.6, -r * 1.0, 0, -r * 0.3);
+  ctx.closePath();
+}
+
 function pathFlower(ctx: CanvasRenderingContext2D, layer: FlowerLayer) {
   const { petals, petalRadius, coreRadius } = layer;
   const halfR = petalRadius * 0.5;
@@ -186,15 +202,7 @@ function fillShape(ctx: CanvasRenderingContext2D, layer: Layer) {
       ctx.fill();
       break;
     case 'heart':
-      // Heart needs both halves filled. Build full path explicitly.
-      ctx.beginPath();
-      {
-        const r = layer.radius;
-        ctx.moveTo(0, -r * 0.3);
-        ctx.bezierCurveTo(-r * 0.6, -r * 1.0, -r * 1.2, -r * 0.4, 0, r * 0.8);
-        ctx.bezierCurveTo(r * 1.2, -r * 0.4, r * 0.6, -r * 1.0, 0, -r * 0.3);
-        ctx.closePath();
-      }
+      pathHeart(ctx, layer);
       ctx.fillStyle = layer.fill;
       ctx.fill();
       break;
@@ -210,10 +218,10 @@ function fillShape(ctx: CanvasRenderingContext2D, layer: Layer) {
 export function renderLayer(
   ctx: CanvasRenderingContext2D,
   layer: Layer,
-  state: PatternState,
+  state: RenderState,
   imageRegistry: Map<string, HTMLImageElement>,
 ) {
-  const { tileSize, patternScale, patternTilt = 0 } = state;
+  const { tileSize, patternScale, patternTilt } = state;
   const { cx, cy, effectiveScale } = applyPatternScale(layer, tileSize, patternScale, patternTilt);
   const boundingRadius = getBoundingRadius(layer, effectiveScale);
   const offsets = getWrapOffsets(cx, cy, boundingRadius, tileSize);
@@ -225,7 +233,7 @@ export function renderLayer(
     ctx.scale(effectiveScale, effectiveScale);
 
     if (layer.kind === 'image') {
-      const img = imageRegistry.get((layer as ImageLayer).imageId);
+      const img = imageRegistry.get(layer.imageId);
       if (img) {
         ctx.drawImage(
           img,
@@ -247,7 +255,7 @@ export function renderLayer(
 // Clears, fills background, then renders each layer in order.
 export function renderTile(
   ctx: CanvasRenderingContext2D,
-  state: PatternState,
+  state: RenderState,
   imageRegistry: Map<string, HTMLImageElement>,
 ) {
   const { tileSize, background, layers } = state;

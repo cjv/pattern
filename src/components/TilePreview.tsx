@@ -1,42 +1,17 @@
-import { useEffect, useRef, useState } from 'react';
-import { useStore } from '../store/store';
+import { useEffect, useRef } from 'react';
 import { renderTile } from '../lib/render';
 import { imageRegistry } from '../lib/imageRegistry';
+import { useContainerSize } from '../hooks/useContainerSize';
+import { usePatternRenderState } from '../hooks/usePatternRenderState';
 
 // Renders a 3x3 grid of the tile to verify seamless wrapping. The center
 // cell is the "true" tile; surrounding cells are exact copies. If the tile
 // is correctly seamless, edges between cells should be invisible.
 export function TilePreview() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const containerRef = useRef<HTMLDivElement>(null);
-  const [displaySize, setDisplaySize] = useState(300);
-
-  const tileSize = useStore((s) => s.tileSize);
-  const background = useStore((s) => s.background);
-  const patternScale = useStore((s) => s.patternScale);
-  const patternTilt = useStore((s) => s.patternTilt);
-  const layers = useStore((s) => s.layers);
-  const palette = useStore((s) => s.palette);
-  const snapToGrid = useStore((s) => s.snapToGrid);
-  const gridSize = useStore((s) => s.gridSize);
-
-  const [, setRegistryTick] = useState(0);
-  useEffect(() => {
-    return imageRegistry.subscribe(() => setRegistryTick((t) => t + 1));
-  }, []);
-
-  useEffect(() => {
-    const update = () => {
-      if (!containerRef.current) return;
-      const rect = containerRef.current.getBoundingClientRect();
-      const size = Math.min(rect.width, rect.height);
-      setDisplaySize(Math.max(150, size));
-    };
-    update();
-    const ro = new ResizeObserver(update);
-    if (containerRef.current) ro.observe(containerRef.current);
-    return () => ro.disconnect();
-  }, []);
+  const { containerRef, displaySize } = useContainerSize<HTMLDivElement>(150);
+  const { renderState, registryTick } = usePatternRenderState();
+  const { tileSize } = renderState;
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -52,7 +27,7 @@ export function TilePreview() {
 
     renderTile(
       offCtx,
-      { tileSize, background, patternScale, patternTilt, layers, selectedId: null, palette, snapToGrid, gridSize },
+      renderState,
       imageRegistry.getMap(),
     );
 
@@ -62,7 +37,7 @@ export function TilePreview() {
         ctx.drawImage(offscreen, col * tileSize, row * tileSize, tileSize, tileSize);
       }
     }
-  }, [tileSize, background, patternScale, patternTilt, layers, palette, snapToGrid, gridSize]);
+  }, [renderState, registryTick, tileSize]);
 
   return (
     <div className="tile-preview-wrapper" ref={containerRef}>

@@ -3,6 +3,8 @@ import { useStore } from '../store/store';
 import { renderTile, applyPatternScale, getBoundingRadius } from '../lib/render';
 import { imageRegistry } from '../lib/imageRegistry';
 import type { Layer } from '../types/pattern';
+import { useContainerSize } from '../hooks/useContainerSize';
+import { usePatternRenderState } from '../hooks/usePatternRenderState';
 
 type DragState = {
   layerId: string;
@@ -13,38 +15,15 @@ type DragState = {
 
 export function EditorCanvas() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const containerRef = useRef<HTMLDivElement>(null);
-  const [displaySize, setDisplaySize] = useState(600);
+  const { containerRef, displaySize } = useContainerSize<HTMLDivElement>(200);
   const [drag, setDrag] = useState<DragState>(null);
+  const { renderState, registryTick } = usePatternRenderState();
+  const { tileSize, patternScale, patternTilt, layers } = renderState;
 
-  const tileSize = useStore((s) => s.tileSize);
-  const background = useStore((s) => s.background);
-  const patternScale = useStore((s) => s.patternScale);
-  const patternTilt = useStore((s) => s.patternTilt);
-  const layers = useStore((s) => s.layers);
-  const palette = useStore((s) => s.palette);
   const snapToGrid = useStore((s) => s.snapToGrid);
   const gridSize = useStore((s) => s.gridSize);
   const updateLayer = useStore((s) => s.updateLayer);
   const selectLayer = useStore((s) => s.selectLayer);
-
-  const [, setRegistryTick] = useState(0);
-  useEffect(() => {
-    return imageRegistry.subscribe(() => setRegistryTick((t) => t + 1));
-  }, []);
-
-  useEffect(() => {
-    const update = () => {
-      if (!containerRef.current) return;
-      const rect = containerRef.current.getBoundingClientRect();
-      const size = Math.min(rect.width, rect.height);
-      setDisplaySize(Math.max(200, size));
-    };
-    update();
-    const ro = new ResizeObserver(update);
-    if (containerRef.current) ro.observe(containerRef.current);
-    return () => ro.disconnect();
-  }, []);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -54,7 +33,7 @@ export function EditorCanvas() {
 
     renderTile(
       ctx,
-      { tileSize, background, patternScale, patternTilt, layers, selectedId: null, palette, snapToGrid, gridSize },
+      renderState,
       imageRegistry.getMap(),
     );
 
@@ -79,7 +58,7 @@ export function EditorCanvas() {
       }
       ctx.restore();
     }
-  }, [tileSize, background, patternScale, patternTilt, layers, palette, snapToGrid, gridSize, displaySize]);
+  }, [renderState, registryTick, snapToGrid, gridSize, displaySize, tileSize]);
 
   // Convert a mouse event's client position to tile coordinates.
   function clientToTile(clientX: number, clientY: number): { tx: number; ty: number } {
